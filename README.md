@@ -32,6 +32,16 @@ your own receipts, and a monthly budget.
 | `Index.html` | The app: Home, Pantry, List, Scan |
 | `SETUP.md` | Install and update steps |
 
+## Shop logos
+
+In the app, open List > Your shops > Set logo and pick a picture. It is shrunk
+to 128 px and stored in the Shops tab, column E.
+
+## App icon
+
+`icons/` holds the basket icon (180, 192, 512 px). `ICON_URL` in `Code.gs` points
+to the 192 px file on GitHub, so this repo has to stay public for the icon to load.
+
 ## Configuration
 
 `SHEET_ID` at the top of `Code.gs` points to the database Sheet. Script

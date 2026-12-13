@@ -81,6 +81,7 @@ input.t,select.t{border:1px solid #CCD3E0;border-radius:10px;min-height:42px;pad
 <div id="toast" role="status"></div>
 <input type="file" id="cam" accept="image/*" capture="environment" class="hidden">
 <input type="file" id="upl" accept="image/*" class="hidden">
+<input type="file" id="logoIn" accept="image/*" class="hidden">
 
 <script>
 /* ---------- state ---------- */
@@ -101,7 +102,7 @@ const eur = n => (Number(n) || 0).toFixed(2).replace('.', ',') + ' €';
 const sCls = s => s === 'Full' ? 's-full' : s === 'Half' ? 's-half' : s === 'Almost out' ? 's-low' : s === 'Out' ? 's-out' : 's-none';
 const icon = c => `<div class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#14213D" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICONS[c] || ICONS.Other}"/></svg></div>`;
 function shopColor(name){ const i = S.data.shops.findIndex(s => s.name === name); return SHOP_COLORS[(i < 0 ? 6 : i) % SHOP_COLORS.length]; }
-function badge(name){ const ini = String(name || '?').split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase(); return `<span class="badge" style="background:${shopColor(name)}" aria-hidden="true">${esc(ini)}</span>`; }
+function badge(name){ const sh = S.data.shops.find(s => s.name === name); if (sh && sh.logo) return `<img src="${esc(sh.logo)}" alt="" style="width:28px;height:28px;border-radius:8px;object-fit:cover;flex-shrink:0;background:#fff;border:1px solid #E2E6EE">`; const ini = String(name || '?').split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase(); return `<span class="badge" style="background:${shopColor(name)}" aria-hidden="true">${esc(ini)}</span>`; }
 function toast(msg){ const t = $('#toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toast.h); toast.h = setTimeout(() => t.style.display = 'none', 2800); }
 function call(fn, ...args){
   return new Promise((ok, no) => google.script.run.withSuccessHandler(ok).withFailureHandler(e => {
@@ -240,7 +241,11 @@ function vList(){
   <div class="card pad stack" style="border-style:dashed">
     <label class="f" for="newShop">Shopping somewhere else?</label>
     <div class="row"><input id="newShop" class="t" placeholder="Shop name, e.g. Kaufland"><button class="btn small" onclick="newShop()">Add shop</button></div>
-  </div></div>`;
+  </div>
+  <h2>Your shops</h2>
+  <div class="muted">Tap Set logo to use a picture of the shop's logo, for example a screenshot or photo.</div>
+  <div class="card">${S.data.shops.map(s => `<div class="item">${badge(s.name)}<span class="grow name">${esc(s.name)}</span>${s.logo ? `<button class="btn light small" onclick="removeLogo('${esc(s.name).replace(/'/g, '&#39;')}')">Remove</button>` : ''}<button class="btn light small" onclick="pickLogo('${esc(s.name).replace(/'/g, '&#39;')}')">${s.logo ? 'Change' : 'Set logo'}</button></div>`).join('')}</div>
+  </div>`;
 }
 
 function vScan(){
@@ -378,6 +383,36 @@ function newShop(){
 function openModal(h){ $('#sheet').innerHTML = h; $('#modal').style.display = 'flex'; }
 function closeModal(){ $('#modal').style.display = 'none'; }
 $('#modal').addEventListener('click', e => { if (e.target.id === 'modal') closeModal(); });
+
+/* ---------- shop logos ---------- */
+function pickLogo(name){ S.logoShop = name; $('#logoIn').click(); }
+function logoData(file){
+  return new Promise((ok, no) => {
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => {
+      const n = 128, c = document.createElement('canvas'); c.width = n; c.height = n;
+      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, n, n);
+      const k = Math.min(n / img.width, n / img.height), w = img.width * k, h = img.height * k;
+      g.drawImage(img, (n - w) / 2, (n - h) / 2, w, h); URL.revokeObjectURL(url);
+      ok(c.toDataURL('image/jpeg', 0.85));
+    };
+    img.onerror = () => no(new Error('Could not open that image'));
+    img.src = url;
+  });
+}
+$('#logoIn').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try {
+    const d = await logoData(f), name = S.logoShop;
+    await call('setShopLogo', name, d);
+    const sh = S.data.shops.find(s => s.name === name); if (sh) sh.logo = d;
+    toast('Logo saved for ' + name); render();
+  } catch (err) { toast('Could not save the logo: ' + err.message); }
+});
+function removeLogo(name){
+  call('setShopLogo', name, '').then(() => { const sh = S.data.shops.find(s => s.name === name); if (sh) sh.logo = ''; render(); toast('Logo removed'); })
+    .catch(e => toast(e.message));
+}
 
 /* ---------- receipts ---------- */
 function today(){ const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }

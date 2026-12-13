@@ -8,6 +8,8 @@
 
 const SHEET_ID = '1T-R2zW3qirjoTUf43ChzyfZDI0oTg3ZD3Ga9QvtRqSM';
 const TZ = 'Europe/Berlin';
+// App icon (basket). Served from the GitHub repo; must be a public PNG address.
+const ICON_URL = 'https://raw.githubusercontent.com/ojohnsonolanrewaju/basketledgr/main/icons/icon-192.png';
 const GROUP_FOOD = 'Food and drinks';
 const GROUP_HOUSE = 'Household and drugstore';
 const HOUSE_CATEGORIES = ['Household', 'Personal care'];
@@ -20,6 +22,7 @@ function doGet() {
   return HtmlService.createTemplateFromFile('Index')
     .evaluate()
     .setTitle('BasketLedgr')
+    .setFaviconUrl(ICON_URL)
     .addMetaTag('viewport', 'width=device-width, initial-scale=1, viewport-fit=cover')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.DEFAULT);
 }
@@ -74,7 +77,7 @@ function getData(pin) {
   const settings = {};
   rows_('Settings').forEach(r => { settings[r[0]] = r[1]; });
 
-  const shops = rows_('Shops').filter(r => r[3] !== 'No').map(r => ({ id: r[0], name: r[1], note: r[2] }));
+  const shops = rows_('Shops').filter(r => r[3] !== 'No').map(r => ({ id: r[0], name: r[1], note: r[2], logo: String(r[4] || '') }));
 
   const products = rows_('Products').map(r => ({
     id: r[0], name: r[1], category: r[2], pack: r[3], unit: r[4],
@@ -150,6 +153,20 @@ function addShop_(name) {
   if (found) return found[1];
   sheet_('Shops').appendRow([nextId_('Shops', 'S', 2), name, '', 'Yes']);
   return name;
+}
+
+/** Saves a small shop logo (data URL made by the app) in Shops column E. */
+function setShopLogo(pin, name, dataUrl) {
+  checkPin_(pin);
+  dataUrl = String(dataUrl || '');
+  if (dataUrl && (dataUrl.indexOf('data:image/') !== 0 || dataUrl.length > 45000)) throw new Error('That picture could not be used');
+  const sh = sheet_('Shops');
+  if (!sh.getRange(1, 5).getValue()) sh.getRange(1, 5).setValue('Logo');
+  const names = sh.getRange(2, 2, Math.max(sh.getLastRow() - 1, 1), 1).getValues();
+  for (let i = 0; i < names.length; i++) {
+    if (names[i][0] === name) { sh.getRange(i + 2, 5).setValue(dataUrl); return true; }
+  }
+  throw new Error('Shop not found: ' + name);
 }
 
 /* ---------- Gemini helper ---------- */
