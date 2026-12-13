@@ -12,8 +12,15 @@ your own receipts, and a monthly budget.
 - **Back end:** `Code.gs`, Google Apps Script functions called with `google.script.run`.
 - **Database:** a Google Sheet with the tabs Products, Shops, Prices, Receipts,
   Receipt lines, Receipt names, Months and Settings.
-- **Receipt reading:** Gemini API (free tier key from Google AI Studio), called
-  from the server. The key lives in Script properties, never in the code.
+- **Gemini API** (free tier key from Google AI Studio), called from the server.
+  The key lives in Script properties, never in the code. Gemini is used for:
+  - **Receipt reading:** photo or screenshot to shop, date, lines and prices.
+  - **Product matching:** suggests which existing product a new receipt line is,
+    or a clean name and category for a new product. You confirm before saving.
+  - **Monthly review:** a short summary of the month with saving tips (Home).
+  - **Ask your data:** questions about your spending, answered from the Sheet (Ask tab).
+- **Price insights** on Home are plain rules, not AI: cheaper shop for the same
+  item, and last price vs. your average.
 - **Access:** the web app runs as the owner. Every call needs the app PIN
   (Script property `APP_PIN`).
 
